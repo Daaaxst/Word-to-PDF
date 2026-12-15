@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Word a PDF</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --white: #FFFFFF; --gray: #F5F5F7; --text: #1D1D1F; --muted: #86868B;
+      --accent: #0071E3; --accent-hover: #0077ED; --line: #D2D2D7; --black: #000000;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      background: var(--white); color: var(--text); line-height: 1.5;
+      -webkit-font-smoothing: antialiased; overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .section { padding: 96px 0; }
+    h1, h2, h3 { letter-spacing: -0.03em; font-weight: 700; }
+    h1 { font-size: clamp(40px, 7vw, 72px); line-height: 1.05; }
+    h2 { font-size: clamp(32px, 5vw, 48px); line-height: 1.1; }
+    h3 { font-size: 20px; letter-spacing: -0.02em; }
+
+    /* Navegación */
+    .nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      background: rgba(255, 255, 255, 0.8); transition: box-shadow 0.3s ease;
+    }
+    .nav.scrolled { box-shadow: 0 1px 0 rgba(0,0,0,0.06); }
+    .nav .container { display: flex; align-items: center; justify-content: space-between; height: 52px; }
+    .logo { font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
+    .nav-links { display: flex; gap: 28px; font-size: 13px; }
+    .nav-links a { opacity: 0.8; transition: opacity 0.2s, color 0.2s; }
+    .nav-links a:hover { opacity: 1; color: var(--accent); }
+
+    /* Botones */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 12px 24px; border-radius: 999px; border: none; cursor: pointer;
+      font: inherit; font-size: 17px; font-weight: 500;
+      transition: background 0.25s ease, transform 0.2s ease, box-shadow 0.25s ease;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,113,227,0.3); }
+    .btn-primary:active { transform: translateY(0) scale(0.98); }
+    .btn-primary:disabled { background: #A9CFF5; cursor: not-allowed; transform: none; box-shadow: none; }
+    .link-secondary { color: var(--accent); font-size: 17px; font-weight: 500; transition: gap 0.25s ease; display: inline-flex; gap: 4px; }
+    .link-secondary:hover { gap: 8px; }
+
+    /* Hero */
+    .hero { padding: 152px 0 96px; text-align: center; }
+    .hero .sub { font-size: 21px; color: var(--muted); margin: 20px auto 36px; max-width: 620px; letter-spacing: -0.01em; }
+    .hero-actions { display: flex; gap: 24px; align-items: center; justify-content: center; flex-wrap: wrap; margin-bottom: 64px; }
+
+    /* Tarjeta conversor (espacio visual del producto) */
+    .product {
+      max-width: 600px; margin: 0 auto; background: var(--gray); border-radius: 32px; padding: 32px;
+      animation: rise 0.9s ease both;
+    }
+    .drop {
+      position: relative; display: block; border-radius: 24px; padding: 48px 24px;
+      background: var(--white); border: 1.5px dashed var(--line); cursor: pointer;
+      transition: border-color 0.3s ease, background 0.3s ease, transform 0.3s ease;
+    }
+    .drop:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .drop.over { border-color: var(--accent); background: #EAF3FD; transform: scale(1.02); }
+    .drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .drop-icon {
+      width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 20px; background: #EAF3FD; color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.4s cubic-bezier(.34,1.56,.64,1);
+    }
+    .drop:hover .drop-icon, .drop.over .drop-icon { transform: translateY(-6px) scale(1.08); }
+    .drop-icon svg { width: 30px; height: 30px; }
+    .drop-title { font-size: 17px; font-weight: 600; }
+    .drop-hint { font-size: 14px; color: var(--muted); margin-top: 4px; }
+    .file-name { margin-top: 14px; font-size: 14px; font-weight: 500; color: var(--accent); word-break: break-all; min-height: 20px; }
+    .product .btn { margin-top: 20px; width: 100%; }
+    .progress { height: 4px; background: #E5E5EA; border-radius: 4px; overflow: hidden; margin-top: 16px; opacity: 0; transition: opacity 0.3s; }
+    .progress.show { opacity: 1; }
+    .progress span { display: block; height: 100%; width: 40%; background: var(--accent); border-radius: 4px; animation: slide 1.1s ease-in-out infinite; }
+    #status { margin-top: 14px; font-size: 14px; min-height: 20px; color: var(--muted); }
+    #status.error { color: #D70015; }
+    #status.ok { color: #248A3D; }
+
+    /* Bento */
+    .section-head { text-align: center; margin-bottom: 56px; }
+    .section-head p { font-size: 19px; color: var(--muted); margin-top: 12px; }
+    .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .card { background: var(--gray); border-radius: 32px; padding: 36px; transition: transform 0.4s ease, background 0.3s ease; }
+    .card:hover { transform: translateY(-6px); background: #EDEDF0; }
+    .card.wide { grid-column: span 2; }
+    .card .icon {
+      width: 48px; height: 48px; border-radius: 14px; background: var(--white); color: var(--accent);
+      display: flex; align-items: center; justify-content: center; margin-bottom: 24px;
+      transition: transform 0.4s cubic-bezier(.34,1.56,.64,1);
+    }
+    .card:hover .icon { transform: scale(1.1) rotate(-4deg); }
+    .card .icon svg { width: 24px; height: 24px; }
+    .card p { color: var(--muted); margin-top: 8px; font-size: 16px; }
+
+    /* Destacada */
+    .dark { background: var(--black); color: #fff; }
+    .dark .inner { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+    .dark h2 { color: #fff; }
+    .dark p { color: #A1A1A6; font-size: 19px; margin-top: 20px; }
+    .dark .btn-primary { margin-top: 32px; }
+    .lock-visual {
+      aspect-ratio: 1; max-width: 360px; width: 100%; margin: 0 auto; border-radius: 40px; background: #1C1C1E;
+      display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden;
+    }
+    .lock-visual svg { width: 120px; height: 120px; color: var(--accent); animation: float 4s ease-in-out infinite; position: relative; z-index: 1; }
+    .ring { position: absolute; border-radius: 50%; border: 1px solid rgba(255,255,255,0.08); animation: ripple 3s ease-out infinite; }
+    .ring:nth-child(1) { width: 160px; height: 160px; }
+    .ring:nth-child(2) { width: 240px; height: 240px; animation-delay: 1s; }
+    .ring:nth-child(3) { width: 320px; height: 320px; animation-delay: 2s; }
+
+    /* Footer */
+    footer { background: var(--gray); padding: 64px 0 40px; font-size: 14px; }
+    .muted { color: var(--muted); }
+    .foot-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; }
+    .foot-grid h4 { font-size: 13px; font-weight: 600; margin-bottom: 14px; }
+    .foot-grid ul { list-style: none; display: grid; gap: 10px; color: var(--muted); }
+    .foot-grid a { transition: color 0.2s; }
+    .foot-grid a:hover { color: var(--accent); }
+    .legal { border-top: 1px solid var(--line); margin-top: 48px; padding-top: 20px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+
+    /* Responsive */
+    @media (max-width: 860px) {
+      .bento { grid-template-columns: 1fr 1fr; }
+      .card.wide { grid-column: span 2; }
+      .dark .inner { grid-template-columns: 1fr; gap: 40px; text-align: center; }
+      .dark p { margin-left: auto; margin-right: auto; }
+      .foot-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 600px) {
+      .section { padding: 72px 0; }
+      .hero { padding: 120px 0 72px; }
+      .nav-links a.hide-sm { display: none; }
+      .bento { grid-template-columns: 1fr; }
+      .card.wide { grid-column: span 1; }
+      .product { padding: 20px; border-radius: 24px; }
+      .hero .sub { font-size: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+
+    /* Revelado al hacer scroll */
+    .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.8s ease, transform 0.8s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+
+    @keyframes rise { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+    @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+    @keyframes ripple { 0% { transform: scale(0.8); opacity: 0.8; } 100% { transform: scale(1.15); opacity: 0; } }
+  </style>
+</head>
+<body>
+  <nav class="nav" id="nav">
+    <div class="container">
+      <a href="#inicio" class="logo">Word a PDF</a>
+      <div class="nav-links">
+        <a href="#convertir" class="hide-sm">Convertir</a>
+        <a href="#caracteristicas">Características</a>
+        <a href="#privacidad" class="hide-sm">Privacidad</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" id="inicio">
+    <div class="container">
+      <h1 class="reveal">Word a PDF,<br>en un clic.</h1>
+      <p class="sub reveal">Convierte tus documentos .docx a PDF directamente en tu navegador.</p>
+      <div class="hero-actions reveal">
+        <a href="#convertir" class="btn btn-primary">Empezar</a>
+        <a href="#caracteristicas" class="link-secondary">Ver especificaciones <span aria-hidden="true">&rsaquo;</span></a>
+      </div>
+
+      <div class="product" id="convertir">
+        <label class="drop" id="drop">
+          <div class="drop-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg>
+          </div>
+          <div class="drop-title">Arrastra tu archivo aquí</div>
+          <div class="drop-hint">o haz clic para elegirlo (.docx)</div>
+          <input type="file" id="file" accept=".docx">
+        </label>
+        <div class="file-name" id="fileName">Ningún archivo seleccionado</div>
+        <button class="btn btn-primary" id="convert" disabled>Convertir a PDF</button>
+        <div class="progress" id="progress"><span></span></div>
+        <div id="status"></div>
+      </div>
+    </div>
+  </header>
+
+  <section class="section" id="caracteristicas">
+    <div class="container">
+      <div class="section-head reveal">
+        <h2>Todo lo que necesitas.</h2>
+        <p>Sencillo, rápido y sin complicaciones.</p>
+      </div>
+      <div class="bento">
+        <article class="card wide reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15l3 3 3-3"/></svg></div>
+          <h3>Conversión en segundos</h3>
+          <p>Elige tu archivo .docx, pulsa convertir y el PDF se descarga al instante.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+          <h3>Privado por diseño</h3>
+          <p>Tus archivos nunca salen de tu equipo.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg></div>
+          <h3>Sin instalar nada</h3>
+          <p>Funciona en cualquier navegador moderno.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.5 13.5L17 22l-5-3-5 3 1.5-8.5"/></svg></div>
+          <h3>Sin registro</h3>
+          <p>Sin cuentas, sin límites de uso.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M4 9h16"/><path d="M9 9v11"/></svg></div>
+          <h3>Diseño ordenado</h3>
+          <p>Texto, títulos y listas en formato A4.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section dark" id="privacidad">
+    <div class="container inner">
+      <div class="reveal">
+        <h2>Tus documentos, solo tuyos.</h2>
+        <p>La conversión ocurre dentro de tu navegador. No se suben archivos a ningún servidor, así que tu información no sale de tu equipo.</p>
+        <a href="#convertir" class="btn btn-primary">Probarlo ahora</a>
+      </div>
+      <div class="reveal">
+        <div class="lock-visual">
+          <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="foot-grid">
+        <div>
+          <div class="logo" style="margin-bottom:10px">Word a PDF</div>
+          <p class="muted">Conversor de documentos que funciona en tu navegador.</p>
+        </div>
+        <div>
+          <h4>Producto</h4>
+          <ul><li><a href="#convertir">Convertir</a></li><li><a href="#caracteristicas">Características</a></li></ul>
+        </div>
+        <div>
+          <h4>Recursos</h4>
+          <ul><li><a href="#privacidad">Privacidad</a></li><li><a href="#inicio">Inicio</a></li></ul>
+        </div>
+        <div>
+          <h4>Legal</h4>
+          <ul><li><a href="#">Términos</a></li><li><a href="#">Cookies</a></li></ul>
+        </div>
+      </div>
+      <div class="legal">
+        Copyright © 2025 Word a PDF. Todos los derechos reservados. Las marcas citadas son propiedad de sus respectivos titulares. Esta herramienta no garantiza la fidelidad de formato en documentos complejos.
+      </div>
+    </div>
+  </footer>
+
+  <!-- Render container colocado al final del body para html2canvas -->
+  <div id="render" style="position:absolute;left:0;top:0;z-index:-1;pointer-events:none;visibility:hidden;"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    (function() {
+      const { jsPDF } = window.jspdf;
+      const $ = id => document.getElementById(id);
+      const fileInput = $('file');
+      const drop = $('drop');
+      const fileName = $('fileName');
+      const convertBtn = $('convert');
+      const status = $('status');
+      const progress = $('progress');
+      const render = $('render');
+      const nav = $('nav');
+
+      let selected = null;
+
+      function setStatus(msg, type) {
+        status.textContent = msg;
+        status.className = type || '';
+      }
+
+      function chooseFile(file) {
+        if (!file) return;
+        if (!file.name.toLowerCase().endsWith('.docx')) {
+          selected = null;
+          convertBtn.disabled = true;
+          fileName.textContent = 'Ningún archivo seleccionado';
+          setStatus('Solo se admiten archivos .docx.', 'error');
+          return;
+        }
+        selected = file;
+        fileName.textContent = file.name;
+        convertBtn.disabled = false;
+        setStatus('');
+      }
+
+      fileInput.addEventListener('change', () => chooseFile(fileInput.files[0]));
+
+      ['dragenter', 'dragover'].forEach(evt =>
+        drop.addEventListener(evt, e => { e.preventDefault(); drop.classList.add('over'); }));
+      ['dragleave', 'drop'].forEach(evt =>
+        drop.addEventListener(evt, e => { e.preventDefault(); drop.classList.remove('over'); }));
+      drop.addEventListener('drop', e => {
+        const file = e.dataTransfer.files[0];
+        if (file) {
+          const dt = new DataTransfer();
+          dt.items.add(file);
+          fileInput.files = dt.files;
+          chooseFile(file);
+        }
+      });
+
+      function mmToPt(mm) { return mm * 2.83465; }
+
+      convertBtn.addEventListener('click', async () => {
+        if (!selected) return;
+        convertBtn.disabled = true;
+        progress.classList.add('show');
+        setStatus('Convirtiendo…');
+
+        // Breve espera para que el navegador pinte la barra de progreso
+        await new Promise(r => setTimeout(r, 50));
+
+        try {
+          const arrayBuffer = await selected.arrayBuffer();
+          const result = await mammoth.convertToHtml({ arrayBuffer });
+
+          // A4 en mm
+          const pageWidth = 210;
+          const pageHeight = 297;
+          const margin = 15;
+          const contentWidth = pageWidth - margin * 2;   // 180 mm útiles
+          const contentHeight = pageHeight - margin * 2; // 267 mm útiles
+
+          // Contenedor de 180 mm de ancho para que la escala sea 1:1 con la página
+          render.innerHTML = '<div id="page" style="box-sizing:border-box;width:' + contentWidth + 'mm;background:#fff;font-family:Times New Roman,serif;font-size:12pt;line-height:1.4;color:#000;">' + result.value + '</div>';
+          render.style.visibility = 'visible';
+
+          const pageEl = document.getElementById('page');
+          const canvas = await html2canvas(pageEl, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+
+          render.style.visibility = 'hidden';
+          render.innerHTML = '';
+
+          const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+          // Altura de una página útil expresada en píxeles del canvas
+          const pxPerMm = canvas.width / contentWidth;
+          const slicePx = Math.floor(contentHeight * pxPerMm);
+
+          if (canvas.height <= slicePx) {
+            pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, contentWidth, canvas.height / pxPerMm);
+          } else {
+            // Recortar el canvas en franjas de una página
+            const slice = document.createElement('canvas');
+            const ctx = slice.getContext('2d');
+            slice.width = canvas.width;
+            slice.height = slicePx;
+            let offset = 0;
+            let first = true;
+            while (offset < canvas.height) {
+              const h = Math.min(slicePx, canvas.height - offset);
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, slice.width, slice.height);
+              ctx.drawImage(canvas, 0, offset, canvas.width, h, 0, 0, canvas.width, h);
+              if (!first) pdf.addPage();
+              pdf.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, contentWidth, h / pxPerMm);
+              offset += slicePx;
+              first = false;
+            }
+          }
+
+          const outName = selected.name.replace(/\.docx$/i, '') + '.pdf';
+          pdf.save(outName);
+
+          setStatus('PDF descargado.', 'ok');
+        } catch (err) {
+          console.error(err);
+          render.style.visibility = 'hidden';
+          render.innerHTML = '';
+          setStatus('No se pudo convertir el archivo. Comprueba que sea un .docx válido.', 'error');
+        } finally {
+          progress.classList.remove('show');
+          convertBtn.disabled = false;
+        }
+      });
+
+      // Sombra de la barra al hacer scroll
+      window.addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 10));
+
+      // Animación de entrada al hacer scroll
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
+        });
+      }, { threshold: 0.15 });
+      document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+    })();
+  </script>
+</body>
+</html>
